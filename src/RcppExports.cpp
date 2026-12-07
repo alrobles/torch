@@ -588,6 +588,76 @@ BEGIN_RCPP
     return R_NilValue;
 END_RCPP
 }
+// cpp_backends_xpu_is_available
+bool cpp_backends_xpu_is_available();
+RcppExport SEXP _torch_cpp_backends_xpu_is_available() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(cpp_backends_xpu_is_available());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_xpu_is_available
+bool cpp_xpu_is_available();
+RcppExport SEXP _torch_cpp_xpu_is_available() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(cpp_xpu_is_available());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_xpu_device_count
+int64_t cpp_xpu_device_count();
+RcppExport SEXP _torch_cpp_xpu_device_count() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(cpp_xpu_device_count());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_xpu_current_device
+int64_t cpp_xpu_current_device();
+RcppExport SEXP _torch_cpp_xpu_current_device() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(cpp_xpu_current_device());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_xpu_synchronize
+void cpp_xpu_synchronize(int64_t device_index);
+RcppExport SEXP _torch_cpp_xpu_synchronize(SEXP device_indexSEXP) {
+BEGIN_RCPP
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int64_t >::type device_index(device_indexSEXP);
+    cpp_xpu_synchronize(device_index);
+    return R_NilValue;
+END_RCPP
+}
+// cpp_xpu_get_device_name
+std::string cpp_xpu_get_device_name(int64_t device_index);
+RcppExport SEXP _torch_cpp_xpu_get_device_name(SEXP device_indexSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int64_t >::type device_index(device_indexSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_xpu_get_device_name(device_index));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_xpu_empty_cache
+void cpp_xpu_empty_cache();
+RcppExport SEXP _torch_cpp_xpu_empty_cache() {
+BEGIN_RCPP
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    cpp_xpu_empty_cache();
+    return R_NilValue;
+END_RCPP
+}
 // cpp_arg_to_torch_type
 std::string cpp_arg_to_torch_type(SEXP obj, const std::vector<std::string>& expected_types, const std::string& arg_name);
 RcppExport SEXP _torch_cpp_arg_to_torch_type(SEXP objSEXP, SEXP expected_typesSEXP, SEXP arg_nameSEXP) {
@@ -52244,6 +52314,13 @@ static const R_CallMethodDef CallEntries[] = {
     {"_torch_cpp_backends_openmp_is_available", (DL_FUNC) &_torch_cpp_backends_openmp_is_available, 0},
     {"_torch_cpp_backends_mps_is_available", (DL_FUNC) &_torch_cpp_backends_mps_is_available, 0},
     {"_torch_cpp_mps_synchronize", (DL_FUNC) &_torch_cpp_mps_synchronize, 0},
+    {"_torch_cpp_backends_xpu_is_available", (DL_FUNC) &_torch_cpp_backends_xpu_is_available, 0},
+    {"_torch_cpp_xpu_is_available", (DL_FUNC) &_torch_cpp_xpu_is_available, 0},
+    {"_torch_cpp_xpu_device_count", (DL_FUNC) &_torch_cpp_xpu_device_count, 0},
+    {"_torch_cpp_xpu_current_device", (DL_FUNC) &_torch_cpp_xpu_current_device, 0},
+    {"_torch_cpp_xpu_synchronize", (DL_FUNC) &_torch_cpp_xpu_synchronize, 1},
+    {"_torch_cpp_xpu_get_device_name", (DL_FUNC) &_torch_cpp_xpu_get_device_name, 1},
+    {"_torch_cpp_xpu_empty_cache", (DL_FUNC) &_torch_cpp_xpu_empty_cache, 0},
     {"_torch_cpp_arg_to_torch_type", (DL_FUNC) &_torch_cpp_arg_to_torch_type, 3},
     {"_torch_cpp_contrib_torch_sparsemax", (DL_FUNC) &_torch_cpp_contrib_torch_sparsemax, 2},
     {"_torch_cpp_contrib_torch_sort_vertices", (DL_FUNC) &_torch_cpp_contrib_torch_sort_vertices, 3},

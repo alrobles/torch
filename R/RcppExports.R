@@ -213,6 +213,34 @@ cpp_mps_synchronize <- function() {
     invisible(.Call(`_torch_cpp_mps_synchronize`))
 }
 
+cpp_backends_xpu_is_available <- function() {
+    .Call(`_torch_cpp_backends_xpu_is_available`)
+}
+
+cpp_xpu_is_available <- function() {
+    .Call(`_torch_cpp_xpu_is_available`)
+}
+
+cpp_xpu_device_count <- function() {
+    .Call(`_torch_cpp_xpu_device_count`)
+}
+
+cpp_xpu_current_device <- function() {
+    .Call(`_torch_cpp_xpu_current_device`)
+}
+
+cpp_xpu_synchronize <- function(device_index) {
+    invisible(.Call(`_torch_cpp_xpu_synchronize`, device_index))
+}
+
+cpp_xpu_get_device_name <- function(device_index) {
+    .Call(`_torch_cpp_xpu_get_device_name`, device_index)
+}
+
+cpp_xpu_empty_cache <- function() {
+    invisible(.Call(`_torch_cpp_xpu_empty_cache`))
+}
+
 cpp_arg_to_torch_type <- function(obj, expected_types, arg_name) {
     .Call(`_torch_cpp_arg_to_torch_type`, obj, expected_types, arg_name)
 }

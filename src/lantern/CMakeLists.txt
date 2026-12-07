@@ -85,6 +85,21 @@ if (DEFINED CUDA_VERSION_NUMBER)
 endif()
 
 set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} "${TORCH_PATH}")
+if (EXISTS "${TORCH_PATH}/lib/libtorch_xpu.so")
+    message(STATUS "Detected Intel XPU LibTorch runtime in ${TORCH_PATH}/lib/libtorch_xpu.so")
+    set(TORCH_XPU_FOUND TRUE)
+    if (NOT TARGET torch::xpurt)
+        add_library(torch::sycl INTERFACE IMPORTED)
+        if (EXISTS "${TORCH_PATH}/lib/libsycl.so.8")
+            set_property(TARGET torch::sycl PROPERTY INTERFACE_LINK_LIBRARIES "${TORCH_PATH}/lib/libsycl.so.8")
+        elseif (EXISTS "${TORCH_PATH}/lib/libsycl.so")
+            set_property(TARGET torch::sycl PROPERTY INTERFACE_LINK_LIBRARIES "${TORCH_PATH}/lib/libsycl.so")
+        endif()
+        add_library(torch::xpurt INTERFACE IMPORTED)
+        set_property(TARGET torch::xpurt PROPERTY INTERFACE_LINK_LIBRARIES torch::sycl)
+        set(PYTORCH_FOUND_XPU TRUE)
+    endif()
+endif()
 find_package(Torch REQUIRED)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
 
@@ -190,6 +205,14 @@ set_property(TARGET lantern
 )
 
 target_link_libraries(lantern ${TORCH_LIBRARIES})
+if (TORCH_XPU_FOUND)
+    target_compile_definitions(lantern PRIVATE TORCH_XPU_BUILD)
+    # Find SYCL headers if needed by c10/xpu/XPUFunctions.h
+    if (UNIX AND NOT APPLE)
+        target_link_options(lantern PRIVATE "LINKER:--no-as-needed")
+    endif()
+    target_link_libraries(lantern "${TORCH_PATH}/lib/libtorch_xpu.so" "${TORCH_PATH}/lib/libc10_xpu.so")
+endif()
 
 set_property(TARGET lantern PROPERTY CXX_STANDARD 17)
 

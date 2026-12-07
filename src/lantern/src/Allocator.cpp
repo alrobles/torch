@@ -3,6 +3,17 @@
 #include <c10/core/CPUAllocator.h>
 #include <c10/core/impl/alloc_cpu.h>
 #include <torch/torch.h>
+#ifdef TORCH_XPU_BUILD
+#include <cstdlib>
+#include <torch/xpu.h>
+#include <ATen/detail/XPUHooksInterface.h>
+#include <c10/core/CachingDeviceAllocator.h>
+namespace c10::xpu::XPUCachingAllocator {
+c10::Allocator* get();
+void emptyCache();
+c10::CachingDeviceAllocator::DeviceStats getDeviceStats(c10::DeviceIndex device);
+}
+#endif
 
 #include <thread>
 #include <unordered_map>
@@ -217,12 +228,121 @@ struct LanternCPUAllocator final : at::Allocator {
 
 auto lantern_allocator = at::LanternCPUAllocator();
 
+#ifdef TORCH_XPU_BUILD
+namespace {
+std::mutex mtx_xpu_allocated;
+uint64_t xpu_allocated_since_gc = 0;
+uint64_t xpu_gc_step_bytes = 1536ULL * 1024ULL * 1024ULL;      // 1.5 GiB default
+uint64_t xpu_max_reserved_bytes = 6144ULL * 1024ULL * 1024ULL; // 6.0 GiB unified-RAM guard
+std::once_flag xpu_hooks_init_flag;
+
+uint64_t read_env_mb(const char* name, uint64_t fallback_mb) {
+  const char* v = std::getenv(name);
+  if (!v || !*v) return fallback_mb * 1024ULL * 1024ULL;
+  char* end = nullptr;
+  unsigned long long mb = std::strtoull(v, &end, 10);
+  if (end == v || mb < 128ULL) return fallback_mb * 1024ULL * 1024ULL;
+  return static_cast<uint64_t>(mb) * 1024ULL * 1024ULL;
+}
+
+struct LanternXPUAllocator final : c10::Allocator {
+  c10::Allocator* inner() const {
+    return c10::xpu::XPUCachingAllocator::get();
+  }
+
+  c10::DataPtr allocate(size_t nbytes) override {
+    std::call_once(xpu_hooks_init_flag, []() {
+      if (at::detail::getXPUHooks().hasXPU()) {
+        at::detail::getXPUHooks().init();
+      }
+      xpu_gc_step_bytes = read_env_mb("R_TORCH_XPU_GC_STEP_MB", 1536ULL);
+      xpu_max_reserved_bytes = read_env_mb("R_TORCH_XPU_MAX_RESERVED_MB", 6144ULL);
+    });
+
+    bool trigger_step_gc = false;
+    {
+      const std::lock_guard<std::mutex> lock(mtx_xpu_allocated);
+      xpu_allocated_since_gc += nbytes;
+      if (xpu_allocated_since_gc >= xpu_gc_step_bytes) {
+        trigger_step_gc = true;
+        xpu_allocated_since_gc = 0;
+      }
+    }
+
+    if (std::this_thread::get_id() == MAIN_THREAD_ID && call_r_gc != nullptr) {
+      c10::DeviceIndex dev = 0;
+      uint64_t reserved = 0;
+      try {
+        dev = at::detail::getXPUHooks().current_device();
+        reserved = static_cast<uint64_t>(
+            c10::xpu::XPUCachingAllocator::getDeviceStats(dev).reserved_bytes[0].current);
+      } catch (...) {
+        reserved = 0;
+      }
+
+      bool over_cap = (reserved + nbytes) > xpu_max_reserved_bytes;
+      if (trigger_step_gc || over_cap) {
+        (*call_r_gc)(over_cap);
+        (*call_r_gc)(over_cap);
+        if (over_cap) {
+          try {
+            uint64_t reserved_after = static_cast<uint64_t>(
+                c10::xpu::XPUCachingAllocator::getDeviceStats(dev).reserved_bytes[0].current);
+            if ((reserved_after + nbytes) > xpu_max_reserved_bytes) {
+              torch::xpu::synchronize(dev);
+              c10::xpu::XPUCachingAllocator::emptyCache();
+            }
+          } catch (...) {
+          }
+        }
+      }
+    }
+
+    try {
+      return inner()->allocate(nbytes);
+    } catch (...) {
+      if (call_r_gc != nullptr) {
+        if (std::this_thread::get_id() == MAIN_THREAD_ID) {
+          (*call_r_gc)(true);
+          (*call_r_gc)(true);
+        } else {
+          (*call_r_gc)(true);
+          wait_for_gc();
+        }
+      }
+      try {
+        torch::xpu::synchronize(at::detail::getXPUHooks().current_device());
+        c10::xpu::XPUCachingAllocator::emptyCache();
+      } catch (...) {
+      }
+      return inner()->allocate(nbytes);
+    }
+  }
+
+  c10::DeleterFnPtr raw_deleter() const override {
+    return inner()->raw_deleter();
+  }
+
+  void copy_data(void* dest, const void* src, std::size_t count) const override {
+    inner()->copy_data(dest, src, count);
+  }
+};
+
+LanternXPUAllocator lantern_xpu_allocator;
+}  // namespace
+#endif
+
 void _set_lantern_allocator(void (*r_gc)(bool), uint64_t threshold_mb) {
   _lantern_set_call_r_gc(r_gc);
   threshold_call_gc = threshold_mb * 1e6;
   // Default max_cache_size to match GC threshold
   block_cache.max_cache_size = threshold_call_gc;
   c10::SetCPUAllocator(&lantern_allocator, 1);
+#ifdef TORCH_XPU_BUILD
+  if (at::detail::getXPUHooks().hasXPU()) {
+    c10::SetAllocator(c10::DeviceType::XPU, &lantern_xpu_allocator, 10);
+  }
+#endif
 }
 
 void _lantern_set_allocator_bypass(bool bypass) {

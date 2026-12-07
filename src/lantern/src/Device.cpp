@@ -33,6 +33,8 @@ void *_lantern_Device(const char *type, int64_t index, bool useIndex) {
     deviceType = torch::DeviceType::Meta;
   } else if (deviceName == "mps") {
     deviceType = torch::DeviceType::MPS;
+  } else if (deviceName == "xpu") {
+    deviceType = torch::DeviceType::XPU;
   }
 
   torch::Device device = torch::Device(deviceType);
@@ -72,6 +74,8 @@ const char *_lantern_Device_type(void *device) {
     str = "meta";
   } else if (type == torch::DeviceType::MPS) {
     str = "mps";
+  } else if (type == torch::DeviceType::XPU) {
+    str = "xpu";
   } else {
     str = "unknown";
   }

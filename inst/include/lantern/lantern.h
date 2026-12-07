@@ -2498,6 +2498,60 @@ HOST_API void lantern_mps_synchronize () {
   LANTERN_HOST_HANDLER;
 }
 
+LANTERN_API bool (LANTERN_PTR _lantern_backend_has_xpu) ();
+HOST_API bool lantern_backend_has_xpu () {
+  LANTERN_CHECK_LOADED
+  bool ret = _lantern_backend_has_xpu();
+  LANTERN_HOST_HANDLER;
+  return ret;
+}
+
+LANTERN_API bool (LANTERN_PTR _lantern_xpu_is_available) ();
+HOST_API bool lantern_xpu_is_available () {
+  LANTERN_CHECK_LOADED
+  bool ret = _lantern_xpu_is_available();
+  LANTERN_HOST_HANDLER;
+  return ret;
+}
+
+LANTERN_API int64_t (LANTERN_PTR _lantern_xpu_device_count) ();
+HOST_API int64_t lantern_xpu_device_count () {
+  LANTERN_CHECK_LOADED
+  int64_t ret = _lantern_xpu_device_count();
+  LANTERN_HOST_HANDLER;
+  return ret;
+}
+
+LANTERN_API int64_t (LANTERN_PTR _lantern_xpu_current_device) ();
+HOST_API int64_t lantern_xpu_current_device () {
+  LANTERN_CHECK_LOADED
+  int64_t ret = _lantern_xpu_current_device();
+  LANTERN_HOST_HANDLER;
+  return ret;
+}
+
+LANTERN_API void (LANTERN_PTR _lantern_xpu_synchronize) (int64_t device_index);
+HOST_API void lantern_xpu_synchronize (int64_t device_index) {
+  LANTERN_CHECK_LOADED
+  _lantern_xpu_synchronize(device_index);
+  LANTERN_HOST_HANDLER;
+}
+
+LANTERN_API const char* (LANTERN_PTR _lantern_xpu_get_device_name) (int64_t device_index);
+HOST_API const char* lantern_xpu_get_device_name (int64_t device_index) {
+  LANTERN_CHECK_LOADED
+  const char* ret = _lantern_xpu_get_device_name(device_index);
+  LANTERN_HOST_HANDLER;
+  return ret;
+}
+
+LANTERN_API void (LANTERN_PTR _lantern_xpu_empty_cache) ();
+HOST_API void lantern_xpu_empty_cache () {
+  LANTERN_CHECK_LOADED
+  _lantern_xpu_empty_cache();
+  LANTERN_HOST_HANDLER;
+}
+
 LANTERN_API void (LANTERN_PTR _lantern_cuda_empty_cache) ();
 HOST_API void lantern_cuda_empty_cache () {
   LANTERN_CHECK_LOADED
@@ -10561,9 +10615,17 @@ bool lanternLoadLibrary(const std::string &libPath, std::string *pError)
 #elif defined(__APPLE__) || defined(__MACH__)
   pLibrary = ::dlopen(libFile.c_str(), RTLD_NOW);
 #else
-  // On Linux use RTLD_DEEPBIND to avoid conflicts and make sure libtorch calls into
-  // the bundled MKL BLAS.
-  pLibrary = dlopen(libFile.c_str(), RTLD_NOW | RTLD_DEEPBIND);
+  std::string xpuFile = libPath + separator + "libtorch_xpu.so";
+  FILE *fpXpu = fopen(xpuFile.c_str(), "rb");
+  if (fpXpu != NULL) {
+    fclose(fpXpu);
+    // SYCL Unified Runtime (libur_loader -> libur_adapter_level_zero) requires
+    // shared C++ RTTI/symbols across dlopen'd plugins; avoid RTLD_DEEPBIND on XPU.
+    pLibrary = dlopen(libFile.c_str(), RTLD_NOW | RTLD_GLOBAL);
+  } else {
+    // On Linux CPU/CUDA use RTLD_DEEPBIND to avoid MKL BLAS symbol conflicts.
+    pLibrary = dlopen(libFile.c_str(), RTLD_NOW | RTLD_DEEPBIND);
+  }
 #endif
   if (pLibrary == NULL)
   {
@@ -11047,6 +11109,13 @@ LOAD_SYMBOL(_lantern_set_cuda_allocator_thresholds);
 LOAD_SYMBOL(_lantern_cuda_synchronize);
 LOAD_SYMBOL(_lantern_backend_has_mps);
 LOAD_SYMBOL(_lantern_mps_synchronize);
+LOAD_SYMBOL(_lantern_backend_has_xpu);
+LOAD_SYMBOL(_lantern_xpu_is_available);
+LOAD_SYMBOL(_lantern_xpu_device_count);
+LOAD_SYMBOL(_lantern_xpu_current_device);
+LOAD_SYMBOL(_lantern_xpu_synchronize);
+LOAD_SYMBOL(_lantern_xpu_get_device_name);
+LOAD_SYMBOL(_lantern_xpu_empty_cache);
 LOAD_SYMBOL(_lantern_cuda_empty_cache);
 LOAD_SYMBOL(_lantern_cuda_record_memory_history);
 LOAD_SYMBOL(_lantern_cuda_memory_snapshot);

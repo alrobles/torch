@@ -114,6 +114,11 @@ is_meta_device <- function(x) {
 }
 
 #' @export
+is_xpu_device <- function(x) {
+  is_torch_device(x) && x$type == "xpu"
+}
+
+#' @export
 `==.torch_device` <- function(x, y) {
   if (!is_torch_device(y)) {
     runtime_error("y is not a torch_device")
